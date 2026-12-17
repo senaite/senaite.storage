@@ -57,6 +57,10 @@ Functional Helpers:
     ...     do_action_for(sample, "receive")
     ...     return sample
 
+    >>> def has_single_uid_path(obj):
+    ...     records = portal.uid_catalog(UID=api.get_uid(obj))
+    ...     return [b.getPath() for b in records] == [api.get_uid_catalog_path(obj)]
+
     >>> def get_layout(container):
     ...     layout = container.getPositionsLayout()
     ...     result = []
@@ -492,6 +496,8 @@ The same AT storage, migrated with the fix, keeps everything:
     [True, True, True]
     >>> map(api.get_uid, [facility, rack, box]) == uids
     True
+    >>> all(map(has_single_uid_path, [facility, rack, box]))
+    True
     >>> rack.getRows(), rack.getColumns(), get_layout(rack)
     (2, 2, [(1, 1, 'box')])
     >>> get_capacity(rack, box)
@@ -557,6 +563,8 @@ The box is moved into the migrated rack, so it keeps its UID:
     (2, 2)
     >>> api.get_uid(rack._getOb("at-box")) == box_uid
     True
+    >>> has_single_uid_path(rack._getOb("at-box"))
+    True
     >>> get_layout(rack)
     [(1, 1, 'at-box')]
 
@@ -567,6 +575,8 @@ The box keeps its rows and columns:
     >>> box = rack._getOb("at-box")
     >>> api.is_dexterity_content(box), api.get_uid(box) == box_uid
     (True, True)
+    >>> has_single_uid_path(box)
+    True
     >>> box.getRows(), box.getColumns()
     (2, 3)
     >>> get_layout(rack)

@@ -108,6 +108,38 @@ def remove_at_portal_types(tool):
     logger.info("Remove AT types from portal_types tool ... [DONE]")
 
 
+def rename_migrated_container(migrator, src, target):
+    """Remove duplicate UID records left under the temporary container ID.
+    """
+    parent = target.aq_parent
+    temp_id = api.get_id(target)
+    final_id = api.get_id(src)
+    migrator.copy_id(src, target)
+    if temp_id == final_id or parent._getOb(temp_id, None) is not None:
+        return
+
+    # move_contents catalogs children before their parent has its final
+    # ID. A rename can leave both paths in uid_catalog, making UID lookups
+    # ambiguous. Children can still be AT (relative paths) or DX (absolute).
+    catalog = api.get_tool("uid_catalog")
+
+    def cleanup(obj, depth):
+        path = api.get_uid_catalog_path(obj)
+        parts = path.split("/")
+        # Only replace the renamed ancestor, even if IDs repeat below it.
+        parts[-1 - depth] = temp_id
+        old_path = "/".join(parts)
+        if catalog.getrid(old_path) is not None:
+            paths = [b.getPath() for b in catalog(UID=api.get_uid(obj))]
+            if old_path in paths and path in paths:
+                catalog.uncatalog_object(old_path)
+        if obj.isPrincipiaFolderish:
+            for child in obj.objectValues():
+                cleanup(child, depth + 1)
+
+    cleanup(parent._getOb(final_id), 0)
+
+
 def move_contents(src, target):
     """Moves the contents of the source object into the target
 
@@ -204,7 +236,7 @@ def migrate_storage_facility_to_dx(src, destination):
     migrator.delete_object(src)
 
     # change the ID *after* the original object was removed
-    migrator.copy_id(src, target)
+    rename_migrated_container(migrator, src, target)
 
 
 def migrate_storage_containers_to_dx(tool):
@@ -294,7 +326,7 @@ def migrate_storage_container_to_dx(src, destination):
     migrator.delete_object(src)
 
     # change the ID *after* the original object was removed
-    migrator.copy_id(src, target)
+    rename_migrated_container(migrator, src, target)
 
 
 def migrate_storage_sample_containers_to_dx(tool):
@@ -385,7 +417,7 @@ def migrate_storage_samples_container_to_dx(src, destination):
     migrator.delete_object(src)
 
     # change the ID *after* the original object was removed
-    migrator.copy_id(src, target)
+    rename_migrated_container(migrator, src, target)
 
 
 def migrate_storage_root_folder_to_dx(tool):
@@ -453,7 +485,7 @@ def migrate_storage_root_folder_to_dx(tool):
     migrator.delete_object(src)
 
     # change the ID *after* the original object was removed
-    migrator.copy_id(src, target)
+    rename_migrated_container(migrator, src, target)
 
     logger.info("Convert Storage Root Folder to Dexterity [DONE]")
 
