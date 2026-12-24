@@ -8,7 +8,7 @@
     appId="senaite.storage"
     category="Products"
     condition_expr=""
-    icon_expr="senaite_theme/icon/storage"
+    icon_expr="string:${portal_url}/senaite_theme/icon/storage"
     url_expr="string:${portal_url}/@@storage-controlpanel"
     visible="True"
     i18n:domain="senaite.storage"

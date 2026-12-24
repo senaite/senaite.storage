@@ -1079,3 +1079,15 @@ def get_restore_comments(container, free_placed, unplaced, lost):
                 "{} at {}".format(uid, container.position_to_alpha(
                     row, column)) for row, column, uid in lost))
     return comments
+
+
+def import_controlpanel(tool):
+    """Import the storage configlet again
+
+    CMFCore rewrites the icon expression of a configlet that has no expression
+    type when it lists the control panels. That is a write while the page
+    renders, which the CSRF protection refuses on every visit.
+    """
+    logger.info("Import the storage configlet ...")
+    tool.runImportStepFromProfile(profile, "controlpanel")
+    logger.info("Import the storage configlet [DONE]")
