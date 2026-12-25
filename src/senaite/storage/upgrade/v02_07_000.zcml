@@ -3,6 +3,18 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="Give the icon of the storage configlet an expression type"
+      description="
+        CMFCore rewrites the icon expression of a configlet that has no
+        expression type when it lists the control panels, which writes to
+        the database while a page renders. Imports the configlet again, with
+        an icon expression that has one."
+      source="2714"
+      destination="2715"
+      handler=".v02_07_000.import_controlpanel"
+      profile="senaite.storage:default"/>
+
+  <genericsetup:upgradeStep
       title="Restore the layouts of migrated storage containers"
       description="
         The migration to Dexterity swapped the rows and columns of samples
