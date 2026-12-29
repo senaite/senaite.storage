@@ -278,3 +278,115 @@ Dispatched samples can not be stored anymore:
 
    >>> "store" in getAllowedTransitions(sample)
    False
+
+
+Disposing stored samples
+........................
+
+Store a new sample with a retention expiry date:
+
+    >>> sample = new_sample([Cu, Fe, Au], client, contact, sampletype)
+    >>> transitioned = do_action_for(sample, "receive")
+    >>> ssc.add_object_at(sample, 0, 0)
+    True
+    >>> sample.setStorageExpiryDate(DateTime() + 5)
+
+The dispose workflow is optional, stored samples can not be disposed unless it
+is enabled:
+
+    >>> senaite_setup.setDisposeWorkflowEnabled(False)
+    >>> isTransitionAllowed(sample, "dispose")
+    False
+
+    >>> senaite_setup.setDisposeWorkflowEnabled(True)
+    >>> isTransitionAllowed(sample, "dispose")
+    True
+
+Dispose the stored sample:
+
+    >>> transitioned = do_action_for(sample, "dispose")
+    >>> api.get_workflow_status_of(sample)
+    'disposed'
+
+The sample was automatically retrieved from storage first:
+
+    >>> ssc.has_samples()
+    False
+
+    >>> ssc.get_samples_utilization()
+    0
+
+    >>> sample.getStorageExpiryDate() is None
+    True
+
+Disposed samples can not be stored anymore:
+
+    >>> isTransitionAllowed(sample, "store")
+    False
+
+Restoring the sample brings it back to the state before it was stored:
+
+    >>> transitioned = do_action_for(sample, "restore")
+    >>> api.get_workflow_status_of(sample)
+    'sample_received'
+
+
+Disposing a stored primary sample also disposes its stored partitions:
+
+    >>> primary = new_sample([Cu, Fe, Au], client, contact, sampletype)
+    >>> transitioned = do_action_for(primary, "receive")
+    >>> analyses = primary.getAnalyses(full_objects=True)
+    >>> part1 = create_partition(primary, request, analyses[:1])
+    >>> part2 = create_partition(primary, request, analyses[1:])
+    >>> ssc.add_object_at(part1, 0, 0)
+    True
+    >>> ssc.add_object_at(part2, 0, 1)
+    True
+    >>> [api.get_workflow_status_of(obj) for obj in (primary, part1, part2)]
+    ['stored', 'stored', 'stored']
+
+    >>> transitioned = do_action_for(primary, "dispose")
+    >>> [api.get_workflow_status_of(obj) for obj in (primary, part1, part2)]
+    ['disposed', 'disposed', 'disposed']
+
+    >>> ssc.get_samples_utilization()
+    0
+
+
+Disposing the partitions one by one disposes the primary with the last one:
+
+    >>> primary = new_sample([Cu, Fe, Au], client, contact, sampletype)
+    >>> transitioned = do_action_for(primary, "receive")
+    >>> analyses = primary.getAnalyses(full_objects=True)
+    >>> part1 = create_partition(primary, request, analyses[:1])
+    >>> part2 = create_partition(primary, request, analyses[1:])
+    >>> ssc.add_object_at(part1, 0, 0)
+    True
+    >>> ssc.add_object_at(part2, 0, 1)
+    True
+
+    >>> transitioned = do_action_for(part1, "dispose")
+    >>> [api.get_workflow_status_of(obj) for obj in (primary, part1, part2)]
+    ['stored', 'disposed', 'stored']
+
+    >>> ssc.get_samples_utilization()
+    1
+
+    >>> transitioned = do_action_for(part2, "dispose")
+    >>> [api.get_workflow_status_of(obj) for obj in (primary, part1, part2)]
+    ['disposed', 'disposed', 'disposed']
+
+    >>> ssc.get_samples_utilization()
+    0
+
+
+Existing installations get the transition with an upgrade step:
+
+    >>> from senaite.storage.upgrade.v02_07_000 import \
+    ...     setup_dispose_stored_samples
+    >>> workflow = portal.portal_workflow.senaite_sample_workflow
+    >>> stored = workflow.states.stored
+    >>> stored.transitions = ("recover", "detach", "dispatch")
+    >>> setup_dispose_stored_samples(portal.portal_setup)
+    >>> "dispose" in stored.transitions
+    True

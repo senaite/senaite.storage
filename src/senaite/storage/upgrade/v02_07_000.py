@@ -1091,3 +1091,12 @@ def import_controlpanel(tool):
     logger.info("Import the storage configlet ...")
     tool.runImportStepFromProfile(profile, "controlpanel")
     logger.info("Import the storage configlet [DONE]")
+
+
+def setup_dispose_stored_samples(tool):
+    """Adds the `dispose` transition to the `stored` state of the samples
+    """
+    logger.info("Setup dispose transition for stored samples ...")
+    portal = tool.aq_inner.aq_parent
+    setup_workflows(portal)
+    logger.info("Setup dispose transition for stored samples [DONE]")
