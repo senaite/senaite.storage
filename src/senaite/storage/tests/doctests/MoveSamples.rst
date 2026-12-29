@@ -311,6 +311,15 @@ All containers are offered if the samples are in different containers:
     >>> get_targets([partition, samples[0]])
     ['Box 1', 'Box 2', 'Box 3']
 
+The number of free positions is displayed next to the containers:
+
+    >>> view = MoveSamplesView(portal, self.request.clone())
+    >>> [str(column["name"]) for column in view.get_target_columns()]
+    ['id', 'get_full_title', 'get_available_positions_count']
+
+    >>> box1.get_available_positions_count()
+    2
+
 Full containers are not offered:
 
     >>> box3.add_object(new_received_sample())

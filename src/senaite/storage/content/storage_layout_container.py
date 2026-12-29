@@ -333,6 +333,11 @@ class StorageLayoutContainer(Container):
         els = filter(self.is_empty, self.getPositionsLayout())
         return map(lambda el: (el["row"], el["column"]), els)
 
+    def get_available_positions_count(self):
+        """Returns the number of available positions
+        """
+        return len(self.get_available_positions())
+
     def get_non_available_positions(self):
         """Returns a list of tuples with non-available positions
         """

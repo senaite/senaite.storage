@@ -137,12 +137,30 @@ class MoveSamplesView(StoreSamplesView):
             query["UID"] = json.dumps({"not": uids.pop()})
         return query
 
+    def get_target_columns(self):
+        """Returns the columns to display for the containers to choose from
+        """
+        return [{
+            "name": "id",
+            "label": _("Id"),
+            "width": 10,
+        }, {
+            "name": "get_full_title",
+            "label": _("Container path"),
+            "width": 70,
+        }, {
+            "name": "get_available_positions_count",
+            "label": _("Free positions"),
+            "width": 20,
+        }]
+
     def get_reference_widget_attributes(self, name, obj=None):
         """Return input widget attributes for the ReactJS component
         """
         attributes = super(
             MoveSamplesView, self).get_reference_widget_attributes(name, obj)
         attributes["data-query"] = json.dumps(self.get_target_query())
+        attributes["data-columns"] = json.dumps(self.get_target_columns())
         return attributes
 
     def get_target_container(self):
