@@ -9,6 +9,13 @@
       factory=".guards.GuardsAdapter"
       name="senaite.storage.adapter.guards" />
 
+  <!-- Guards adapter for samples -->
+  <adapter
+      for="bika.lims.interfaces.IAnalysisRequest"
+      provides="bika.lims.interfaces.IGuardAdapter"
+      factory=".guards.SampleGuardsAdapter"
+      name="senaite.storage.adapter.guards.sample" />
+
   <!-- Sample *before transition* event handler -->
   <subscriber
       for="bika.lims.interfaces.IAnalysisRequest

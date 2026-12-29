@@ -43,6 +43,16 @@
       layer="senaite.storage.interfaces.ISenaiteStorageLayer" />
 
   <!--
+      Move stored samples to another container
+  -->
+  <browser:page
+      for="*"
+      name="storage_move_samples"
+      class=".move_samples.MoveSamplesView"
+      permission="senaite.core.permissions.ManageAnalysisRequests"
+      layer="senaite.storage.interfaces.ISenaiteStorageLayer" />
+
+  <!--
       Move containers
   -->
   <browser:page

@@ -4,7 +4,9 @@ from bika.lims import api
 from bika.lims import workflow as wf
 from bika.lims.interfaces import IAnalysisRequest
 from plone.autoform import directives
+from Products.CMFCore.indexing import processQueue
 from senaite.core.catalog import SAMPLE_CATALOG
+from senaite.storage import api as sapi
 from senaite.storage import logger
 from senaite.storage import senaiteMessageFactory as _
 from senaite.storage.catalog import STORAGE_CATALOG
@@ -100,6 +102,51 @@ class StorageSamplesContainer(StorageLayoutContainer):
             # Reindex and take an audit log snapshot of the new layout
             modified(self)
         return removed
+
+    def can_move_object(self, object_brain_uid, row, column):
+        """Returns whether the sample can be moved from the container it is
+        stored in to the given position of this container
+        """
+        if not api.is_active(self):
+            logger.warn("Container '{}' is not active".format(self.getId()))
+            return False
+        if not self.can_add_object(object_brain_uid, row, column):
+            return False
+        sample = api.get_object(object_brain_uid)
+        return wf.isTransitionAllowed(sample, "move_sample")
+
+    def move_object_at(self, object_brain_uid, row, column):
+        """Moves a sample that is stored in another container to the given
+        position of this container. The sample stays `stored` and keeps its
+        storage expiry date
+        """
+        if not self.can_move_object(object_brain_uid, row, column):
+            return False
+
+        sample = api.get_object(object_brain_uid)
+        source = sapi.get_storage_sample(sample)
+        source_position = source.get_object_position(sample)
+
+        # Transition first: nothing is changed yet if it fails
+        comment = "Moved from {} ({}) to {} ({})".format(
+            api.get_id(source), source.position_to_alpha(*source_position),
+            api.get_id(self), self.position_to_alpha(row, column))
+        wf_tool = api.get_tool("portal_workflow")
+        wf_tool.doActionFor(sample, "move_sample", comment=comment)
+
+        # Bypass `add_object_at` of this class, that stores the sample
+        source.remove_object(sample)
+        super(StorageSamplesContainer, self).add_object_at(
+            sample, row, column)
+
+        # Reindex and take an audit log snapshot of the new layout
+        modified(self)
+
+        # Update the container of the sample in the catalog. It is looked up in
+        # the storage catalog, so the containers have to be indexed first
+        processQueue()
+        sample.reindexObject()
+        return True
 
     def has_samples(self):
         """Returns whether this sample container contains samples or not
