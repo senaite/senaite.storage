@@ -19,6 +19,8 @@
 # Some rights reserved, see README and LICENSE.
 
 
+import json
+
 from bika.lims import api
 from bika.lims.workflow import isTransitionAllowed
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
@@ -106,6 +108,34 @@ class MoveSamplesView(StoreSamplesView):
         samples = self.get_objects_from_request()
         return [sample for sample in samples
                 if isTransitionAllowed(sample, "move_sample")]
+
+    def get_target_query(self):
+        """Returns the catalog query for the containers to choose from
+
+        The widget neither sends `False` nor nested values. They are passed as
+        JSON strings, which are parsed by the search endpoint
+        """
+        query = {
+            "portal_type": ["StorageSamplesContainer"],
+            "is_full": json.dumps(False),
+            "review_state": "active",
+            "sort_on": "getId",
+            "sort_order": "ascending",
+        }
+        # Leave out the current container if all the samples are in the same
+        containers = map(sapi.get_storage_sample, self.get_samples())
+        uids = set(map(api.get_uid, containers))
+        if len(uids) == 1:
+            query["UID"] = json.dumps({"not": uids.pop()})
+        return query
+
+    def get_reference_widget_attributes(self, name, obj=None):
+        """Return input widget attributes for the ReactJS component
+        """
+        attributes = super(
+            MoveSamplesView, self).get_reference_widget_attributes(name, obj)
+        attributes["data-query"] = json.dumps(self.get_target_query())
+        return attributes
 
     def get_target_container(self):
         """Returns the selected samples container

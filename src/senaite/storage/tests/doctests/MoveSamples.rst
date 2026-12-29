@@ -13,6 +13,7 @@ Test Setup
 
 Needed Imports:
 
+    >>> import json
     >>> from bika.lims import api
     >>> from bika.lims.utils.analysisrequest import create_analysisrequest
     >>> from bika.lims.utils.analysisrequest import create_partition
@@ -25,6 +26,7 @@ Needed Imports:
     >>> from senaite.core.catalog import SAMPLE_CATALOG
     >>> from senaite.storage import api as sapi
     >>> from senaite.storage.browser.container.move_samples import MoveSamplesView
+    >>> from senaite.storage.catalog import STORAGE_CATALOG
     >>> from senaite.storage.upgrade.v02_07_000 import \
     ...     setup_move_sample_transition
     >>> from zope.i18n import translate
@@ -283,6 +285,43 @@ Move samples view
     ...     def append_message(self, message, level="info"):
     ...         self.append(message)
     >>> messages = Messages()
+
+The current container is not offered as target if all the samples are in it:
+
+    >>> def get_targets(samples):
+    ...     req = self.request.clone()
+    ...     req.form = {"uids": ",".join(map(api.get_uid, samples))}
+    ...     view = MoveSamplesView(portal, req)
+    ...     attributes = view.get_reference_widget_attributes("target")
+    ...     query = json.loads(attributes["data-query"])
+    ...     # parse the values like the search endpoint of the widget
+    ...     query = dict([(str(key), api.parse_json(value, value))
+    ...                   for key, value in query.items()])
+    ...     query["sort_order"] = str(query["sort_order"])
+    ...     brains = api.search(query, STORAGE_CATALOG)
+    ...     return [str(brain.Title) for brain in brains]
+
+    >>> freezer = api.create(sp, "StorageContainer", title="Freezer B", Rows=1, Columns=1)
+    >>> box3 = api.create(freezer, "StorageSamplesContainer", title="Box 3", Rows=1, Columns=1)
+
+    >>> get_targets([partition])
+    ['Box 2', 'Box 3']
+
+    >>> get_targets([samples[0], samples[1]])
+    ['Box 1', 'Box 3']
+
+All containers are offered if the samples are in different containers:
+
+    >>> get_targets([partition, samples[0]])
+    ['Box 1', 'Box 2', 'Box 3']
+
+Full containers are not offered:
+
+    >>> box3.add_object(new_received_sample())
+    True
+
+    >>> get_targets([partition])
+    ['Box 2']
 
 The form is shown again if no container is selected:
 

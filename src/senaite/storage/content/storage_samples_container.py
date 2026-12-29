@@ -4,6 +4,7 @@ from bika.lims import api
 from bika.lims import workflow as wf
 from bika.lims.interfaces import IAnalysisRequest
 from plone.autoform import directives
+from Products.CMFCore.indexing import processQueue
 from senaite.core.catalog import SAMPLE_CATALOG
 from senaite.storage import api as sapi
 from senaite.storage import logger
@@ -141,7 +142,9 @@ class StorageSamplesContainer(StorageLayoutContainer):
         # Reindex and take an audit log snapshot of the new layout
         modified(self)
 
-        # Update the container of the sample in the catalog
+        # Update the container of the sample in the catalog. It is looked up in
+        # the storage catalog, so the containers have to be indexed first
+        processQueue()
         sample.reindexObject()
         return True
 
