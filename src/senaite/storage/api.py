@@ -51,6 +51,30 @@ def get_storage_sample(sample, as_brain=False):
     return api.get_object(brains[0])
 
 
+def move_samples(samples, container):
+    """Move stored samples to the first free positions of another container
+
+    The samples stay stored and keep their storage expiry date. Either all or
+    none of the samples are moved.
+
+    :param samples: stored samples to move
+    :param container: samples container to move the samples to
+    :returns: True if the samples were moved
+    """
+    positions = sorted(container.get_available_positions())
+    if len(positions) < len(samples):
+        logger.warn("Not enough free positions in {} for {} samples".format(
+            api.get_id(container), len(samples)))
+        return False
+
+    targets = [(sample, row, column)
+               for sample, (row, column) in zip(samples, positions)]
+    if not all(container.can_move_object(*target) for target in targets):
+        return False
+
+    return all([container.move_object_at(*target) for target in targets])
+
+
 def get_storage_catalog():
     """Returns the storage catalog
     """

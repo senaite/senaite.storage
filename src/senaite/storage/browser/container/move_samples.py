@@ -1,0 +1,135 @@
+# -*- coding: utf-8 -*-
+#
+# This file is part of SENAITE.STORAGE.
+#
+# SENAITE.STORAGE is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by the Free
+# Software Foundation, version 2.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License along with
+# this program; if not, write to the Free Software Foundation, Inc., 51
+# Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+#
+# Copyright 2019-2024 by it's authors.
+# Some rights reserved, see README and LICENSE.
+
+
+from bika.lims import api
+from bika.lims.workflow import isTransitionAllowed
+from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
+from senaite.storage import api as sapi
+from senaite.storage import senaiteMessageFactory as _
+from senaite.storage.browser.container.store_samples import StoreSamplesView
+from senaite.storage.interfaces import IStorageSamplesContainer
+
+
+class MoveSamplesView(StoreSamplesView):
+    """Move Samples view
+
+    Allows to move preselected stored samples to another container
+    """
+    template = ViewPageTemplateFile("templates/move_samples.pt")
+
+    def __call__(self):
+        form = self.request.form
+
+        # Form submit toggle
+        form_submitted = form.get("submitted", False)
+        form_move = form.get("button_move", False)
+        form_cancel = form.get("button_cancel", False)
+
+        # Handle cancel
+        if form_submitted and form_cancel:
+            return self.redirect(message=_("Sample moving cancelled"))
+
+        samples = self.get_samples()
+        if not samples:
+            return self.redirect(
+                message=_("No samples selected that can be moved"),
+                level="warning")
+
+        # Handle move
+        if form_submitted and form_move:
+            return self.handle_move(samples)
+
+        return self.template()
+
+    def handle_move(self, samples):
+        """Move the samples to the selected container
+        """
+        container = self.get_target_container()
+        if container is None:
+            return self.render_error(_("Please select a container"))
+
+        # Leave the samples that are in the container already where they are
+        samples = [sample for sample in samples
+                   if not container.has_object(sample)]
+        if not samples:
+            return self.render_error(
+                _("The samples are already in the selected container"))
+
+        available = len(container.get_available_positions())
+        if available < len(samples):
+            return self.render_error(_(
+                "Not enough free positions in the selected container: "
+                "${available} available, ${required} required",
+                mapping={
+                    "available": str(available),
+                    "required": str(len(samples)),
+                }))
+
+        if not sapi.move_samples(samples, container):
+            return self.render_error(_("The samples could not be moved"))
+
+        return self.redirect(message=_(
+            "Moved ${count} samples to ${container}: ${ids}",
+            mapping={
+                "count": str(len(samples)),
+                "container": api.safe_unicode(container.get_full_title()),
+                "ids": ", ".join(map(api.get_id, samples)),
+            }))
+
+    def render_error(self, message):
+        """Render the form again with the error message
+        """
+        self.add_status_message(message, level="error")
+        return self.template()
+
+    def get_samples(self):
+        """Returns the samples from the request that can be moved
+        """
+        samples = self.get_objects_from_request()
+        return [sample for sample in samples
+                if isTransitionAllowed(sample, "move_sample")]
+
+    def get_target_container(self):
+        """Returns the selected samples container
+        """
+        uid = self.request.form.get("target_container", "")
+        if not api.is_uid(uid):
+            return None
+        container = self.get_object_by_uid(uid)
+        if not IStorageSamplesContainer.providedBy(container):
+            return None
+        return container
+
+    def get_samples_data(self):
+        """Returns the data of the samples to be moved
+        """
+        for sample in self.get_samples():
+            container = sapi.get_storage_sample(sample)
+            row, column = container.get_object_position(sample)
+            yield {
+                "uid": api.get_uid(sample),
+                "title": api.get_title(sample),
+                "url": api.get_url(sample),
+                "sample_type": sample.getSampleTypeTitle(),
+                "container": container.get_full_title(),
+                "container_url": api.get_url(container),
+                "position": container.position_to_alpha(row, column),
+            }

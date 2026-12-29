@@ -20,6 +20,7 @@
 
 from bika.lims import api
 from bika.lims.interfaces import IGuardAdapter
+from senaite.storage import api as sapi
 from senaite.storage.interfaces import IStorageContainer
 from senaite.storage.interfaces import IStorageSamplesContainer
 from zope.interface import implementer
@@ -66,3 +67,28 @@ class GuardsAdapter(object):
         if IStorageSamplesContainer.providedBy(context):
             return True
         return False
+
+
+@implementer(IGuardAdapter)
+class SampleGuardsAdapter(object):
+    """Guard adapter for samples
+    """
+
+    def __init__(self, context):
+        self.context = context
+
+    def guard(self, action):
+        if action == "move_sample":
+            return self.guard_move_sample()
+
+        # No guard intercept here
+        return True
+
+    def guard_move_sample(self):
+        """Guard for moving the sample to another container
+
+        A primary sample is `stored` without being in a container itself when
+        all its partitions are stored.
+        """
+        brain = sapi.get_storage_sample(self.context, as_brain=True)
+        return brain is not None

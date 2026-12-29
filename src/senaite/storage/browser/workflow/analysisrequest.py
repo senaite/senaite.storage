@@ -40,6 +40,19 @@ class WorkflowActionStoreAdapter(RequestContextAware):
 
 
 @implementer(IWorkflowActionUIDsAdapter)
+class WorkflowActionMoveSampleAdapter(RequestContextAware):
+    """Adapter in charge of Analysis Requests 'move_sample' action
+    """
+
+    def __call__(self, action, uids):
+        """Redirects the user to the target container selector view
+        """
+        url = "{}/storage_move_samples?uids={}".format(
+            api.get_url(self.context), ",".join(uids))
+        return self.redirect(redirect_url=url)
+
+
+@implementer(IWorkflowActionUIDsAdapter)
 class WorkflowActionRecoverAdapter(WorkflowActionGenericAdapter):
     """Adapter in charge of Analysis Requests 'recover' (retrieve) action
     """

@@ -1,0 +1,100 @@
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      metal:use-macro="here/main_template/macros/master"
+      i18n:domain="senaite.storage">
+  <body>
+
+    <!-- Title -->
+    <metal:title fill-slot="content-title">
+      <h1 i18n:translate="">
+        Move samples
+      </h1>
+    </metal:title>
+
+    <!-- Description -->
+    <metal:description fill-slot="content-description">
+      <p i18n:translate="">
+        <a tal:attributes="href view/back_url"
+           i18n:name="back_link"
+           i18n:translate="">
+          &larr; Back
+        </a>
+      </p>
+    </metal:description>
+
+    <!-- Content -->
+    <metal:core fill-slot="content-core">
+      <div id="move-samples-view" class="row">
+        <div class="col-sm-12">
+          <form class="form"
+                id="move_samples_form"
+                name="move_samples_form"
+                method="POST">
+
+            <!-- Hidden Fields -->
+            <input type="hidden" name="submitted" value="1"/>
+            <input tal:replace="structure context/@@authenticator/authenticator"/>
+
+            <!-- Samples to move -->
+            <table class="table table-bordered table-sm">
+              <thead>
+                <tr>
+                  <th i18n:translate="">Sample</th>
+                  <th i18n:translate="">Sample Type</th>
+                  <th i18n:translate="">Current container</th>
+                  <th i18n:translate="">Position</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr tal:repeat="sample view/get_samples_data">
+                  <td>
+                    <a tal:attributes="href sample/url"
+                       tal:content="sample/title"/>
+                  </td>
+                  <td tal:content="sample/sample_type"/>
+                  <td>
+                    <a tal:attributes="href sample/container_url"
+                       tal:content="sample/container"/>
+                  </td>
+                  <td tal:content="sample/position"/>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Target container -->
+            <div class="form-group">
+              <label i18n:translate="">Move to container</label>
+              <div class="senaite-uidreference-widget-input"
+                   id="target_container"
+                   tal:attributes="python:view.get_reference_widget_attributes('target_container')">
+                <!-- ReactJS controlled widget -->
+              </div>
+              <small class="form-text text-muted" i18n:translate="">
+                The samples are placed at the first free positions of the
+                container and keep their retention expiry date.
+              </small>
+            </div>
+
+            <!-- Form Controls -->
+            <div>
+              <!-- Move samples -->
+              <input class="btn btn-success btn-sm"
+                     type="submit"
+                     name="button_move"
+                     i18n:attributes="value"
+                     value="Move Samples"/>
+              <!-- Cancel -->
+              <input class="btn btn-secondary btn-sm"
+                     type="submit"
+                     name="button_cancel"
+                     i18n:attributes="value"
+                     value="Cancel"/>
+            </div>
+
+          </form>
+        </div>
+      </div>
+    </metal:core>
+  </body>
+</html>

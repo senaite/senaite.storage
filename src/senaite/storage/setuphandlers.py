@@ -120,7 +120,8 @@ WORKFLOWS_TO_UPDATE = {
             "stored": {
                 "title": "Stored",
                 "description": "Sample is stored",
-                "transitions": ("recover", "detach", "dispatch", ),
+                "transitions": (
+                    "recover", "detach", "dispatch", "move_sample", ),
                 # Copy permissions from sample_received first
                 "permissions_copy_from": "sample_received",
                 # Override permissions
@@ -175,6 +176,17 @@ WORKFLOWS_TO_UPDATE = {
                     "guard_permissions": "senaite.storage: Transition: Recover Sample",  # noqa
                     "guard_roles": "",
                     "guard_expr": "python:here.guard_handler('recover')",
+                }
+            },
+            # Moves the sample to another container, the sample stays stored
+            "move_sample": {
+                "title": "Move",
+                "new_state": "stored",
+                "action": "Move sample",
+                "guard": {
+                    "guard_permissions": "senaite.storage: Transition: Store Sample",  # noqa
+                    "guard_roles": "",
+                    "guard_expr": "python:here.guard_handler('move_sample')",
                 }
             },
         }
