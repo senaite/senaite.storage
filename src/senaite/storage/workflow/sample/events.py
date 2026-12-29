@@ -46,13 +46,24 @@ def is_recover_primary_enabled():
     return api.get_registry_record(key, default=True)
 
 
-def before_dispatch(sample):
-    """Event triggered before "dispatch" transition takes place for a given sample
+def retrieve_if_stored(sample):
+    """Retrieves the sample from its storage container if it is stored
     """
-    # retrieve sample if the sample was stored
     state = api.get_workflow_status_of(sample)
     if state == "stored":
         do_action_for(sample, "recover")
+
+
+def before_dispatch(sample):
+    """Event triggered before "dispatch" transition takes place for a given sample
+    """
+    retrieve_if_stored(sample)
+
+
+def before_dispose(sample):
+    """Event triggered before "dispose" transition takes place for a sample
+    """
+    retrieve_if_stored(sample)
 
 
 def after_store(sample):
