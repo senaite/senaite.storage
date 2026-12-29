@@ -86,7 +86,7 @@ Only stored samples can be moved:
     False
 
     >>> sapi.move_samples([sample], box2)
-    False
+    []
 
     >>> box1.add_object_at(sample, 1, 1)
     True
@@ -102,7 +102,7 @@ Move a sample to another container
     >>> sample.setStorageExpiryDate(expiry_date)
     >>> date_stored = sample.getDateStored()
 
-    >>> sapi.move_samples([sample], box2)
+    >>> sapi.move_samples([sample], box2) == [sample]
     True
 
 The sample is in the first free position of the new container:
@@ -175,28 +175,20 @@ And so do the layouts in the audit log of both containers:
     (False, True)
 
 
-Free positions are checked first
-................................
+The container is filled up
+..........................
 
     >>> samples = [new_received_sample() for num in range(4)]
     >>> all([box1.add_object(obj) for obj in samples])
     True
 
-Three positions are left in the target, but four samples have to be moved. None
-of them is moved:
+Four samples have to be moved, but only three positions are left in the target.
+They are filled up in order:
 
     >>> len(box2.get_available_positions())
     3
 
-    >>> sapi.move_samples(samples, box2)
-    False
-
-    >>> box1.get_samples_utilization(), box2.get_samples_utilization()
-    (4, 1)
-
-Three samples fit in, and they fill up the free positions in order:
-
-    >>> sapi.move_samples(samples[:3], box2)
+    >>> sapi.move_samples(samples, box2) == samples[:3]
     True
 
     >>> [get_alpha_position(box2, obj) for obj in samples[:3]]
@@ -205,17 +197,21 @@ Three samples fit in, and they fill up the free positions in order:
     >>> box2.is_full()
     True
 
-    >>> sapi.move_samples(samples[3:], box2)
-    False
+The last sample stays where it is:
 
-Nothing is moved if one of the samples can not be moved, e.g. because it is in
-the target container already:
-
-    >>> sapi.move_samples([samples[0], samples[3]], box1)
-    False
-
-    >>> box2.has_object(samples[0])
+    >>> sapi.get_storage_sample(samples[3]) == box1
     True
+
+    >>> sapi.move_samples(samples[3:], box2)
+    []
+
+    >>> box1.get_samples_utilization(), box2.get_samples_utilization()
+    (1, 4)
+
+Samples that are in the target container already are left untouched:
+
+    >>> sapi.move_samples([samples[3]], box1)
+    []
 
 A taken position is not overwritten:
 
@@ -226,7 +222,7 @@ Samples can not be moved to an inactive container:
 
     >>> transitioned = do_action_for(box1, "deactivate")
     >>> sapi.move_samples([samples[0]], box1)
-    False
+    []
 
     >>> transitioned = do_action_for(box1, "activate")
 
@@ -275,9 +271,9 @@ Move samples view
     ...         "button_move": "1",
     ...         "target_container": container and api.get_uid(container) or "",
     ...     }
-    ...     view = MoveSamplesView(box2, req)
+    ...     view = MoveSamplesView(portal, req)
+    ...     view.__name__ = "storage_move_samples"
     ...     view.template = lambda: "FORM"
-    ...     view.redirect = lambda **kw: kw["message"]
     ...     view.add_status_message = messages.append_message
     ...     return view()
 
@@ -330,26 +326,48 @@ The form is shown again if no container is selected:
     >>> print(translate(messages.pop()))
     Please select a container
 
-Or if the container has not enough free positions:
-
-    >>> submit([partition, samples[3]], box2)
-    'FORM'
-    >>> print(translate(messages.pop()))
-    Not enough free positions in the selected container: 1 available, 2 required
+Or if the samples are in the container already, or the container is full:
 
     >>> submit(samples[:1], box2)
     'FORM'
     >>> print(translate(messages.pop()))
     The samples are already in the selected container
 
-The samples are moved otherwise:
+    >>> submit([partition], box3)
+    'FORM'
+    >>> print(translate(messages.pop()))
+    The selected container is full
 
-    >>> message = translate(submit(samples[:1], box1))
+If only some of the samples fit in, the form is shown again with the others:
+
+    >>> len(box1.get_available_positions())
+    2
+
+    >>> url = submit(samples[:3], box1)
+    >>> url == "{}/storage_move_samples?uids={}".format(
+    ...     api.get_url(portal), api.get_uid(samples[2]))
+    True
+
+    >>> print(translate(messages.pop()))
+    1 samples were not moved. Please select another container
+    >>> message = translate(messages.pop())
+    >>> message.startswith("Moved 2 samples to Storage Facility > Room A")
+    True
+
+    >>> [box1.has_object(obj) for obj in samples[:3]]
+    [True, True, False]
+
+The user is redirected back if all the samples were moved:
+
+    >>> submit(samples[:1], box2) == api.get_url(portal)
+    True
+
+    >>> message = translate(messages.pop())
     >>> message.startswith("Moved 1 samples to Storage Facility > Room A")
     True
 
-    >>> box1.has_object(samples[0])
-    True
+    >>> len(messages)
+    0
 
 
 Existing installations

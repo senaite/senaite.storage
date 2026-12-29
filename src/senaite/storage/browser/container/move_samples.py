@@ -75,26 +75,34 @@ class MoveSamplesView(StoreSamplesView):
             return self.render_error(
                 _("The samples are already in the selected container"))
 
-        available = len(container.get_available_positions())
-        if available < len(samples):
-            return self.render_error(_(
-                "Not enough free positions in the selected container: "
-                "${available} available, ${required} required",
-                mapping={
-                    "available": str(available),
-                    "required": str(len(samples)),
-                }))
+        if container.is_full():
+            return self.render_error(_("The selected container is full"))
 
-        if not sapi.move_samples(samples, container):
+        moved = sapi.move_samples(samples, container)
+        if not moved:
             return self.render_error(_("The samples could not be moved"))
 
-        return self.redirect(message=_(
+        self.add_status_message(_(
             "Moved ${count} samples to ${container}: ${ids}",
             mapping={
-                "count": str(len(samples)),
+                "count": str(len(moved)),
                 "container": api.safe_unicode(container.get_full_title()),
-                "ids": ", ".join(map(api.get_id, samples)),
+                "ids": ", ".join(map(api.get_id, moved)),
             }))
+
+        remaining = [sample for sample in samples if sample not in moved]
+        if not remaining:
+            return self.redirect()
+
+        # Show the form again with the samples that are left
+        url = "{}/{}?uids={}".format(
+            self.back_url, self.__name__,
+            ",".join(map(api.get_uid, remaining)))
+        message = _(
+            "${count} samples were not moved. Please select another container",
+            mapping={"count": str(len(remaining))})
+        return self.redirect(redirect_url=url, message=message,
+                             level="warning")
 
     def render_error(self, message):
         """Render the form again with the error message

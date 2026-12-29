@@ -54,25 +54,24 @@ def get_storage_sample(sample, as_brain=False):
 def move_samples(samples, container):
     """Move stored samples to the first free positions of another container
 
-    The samples stay stored and keep their storage expiry date. Either all or
-    none of the samples are moved.
+    The samples stay stored and keep their storage expiry date. The container
+    is filled up if it has not enough free positions for all the samples. The
+    samples left stay where they are.
 
     :param samples: stored samples to move
     :param container: samples container to move the samples to
-    :returns: True if the samples were moved
+    :returns: list of the samples that were moved
     """
-    positions = sorted(container.get_available_positions())
-    if len(positions) < len(samples):
-        logger.warn("Not enough free positions in {} for {} samples".format(
-            api.get_id(container), len(samples)))
-        return False
-
-    targets = [(sample, row, column)
-               for sample, (row, column) in zip(samples, positions)]
-    if not all(container.can_move_object(*target) for target in targets):
-        return False
-
-    return all([container.move_object_at(*target) for target in targets])
+    moved = []
+    for sample in samples:
+        position = container.get_first_empty_position()
+        if position is None:
+            logger.warn("Container {} is full, moved {} of {} samples".format(
+                api.get_id(container), len(moved), len(samples)))
+            break
+        if container.move_object_at(sample, *position):
+            moved.append(sample)
+    return moved
 
 
 def get_storage_catalog():

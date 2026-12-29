@@ -72,7 +72,9 @@
               </div>
               <small class="form-text text-muted" i18n:translate="">
                 The samples are placed at the first free positions of the
-                container and keep their retention expiry date.
+                container and keep their retention expiry date. If the
+                container gets full, another one can be selected for the
+                remaining samples.
               </small>
             </div>
 
