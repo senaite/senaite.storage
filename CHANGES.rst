@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #85 Move stored samples to another container
 - #83 Prefix the icon expression of the storage control panel
 - #81 Fix moved containers not updated in the layouts of their parents
 - #80 Fix the dimensions and layouts of storage containers migrated to DX
